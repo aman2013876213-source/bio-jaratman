@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id             String           @id @default(cuid())
+  clerkId        String           @unique
+  email          String?          @unique
+  firstName      String?
+  lastName       String?
+  imageUrl       String?
+  isPremium      Boolean          @default(false)
+  premiumEndsAt  DateTime?
+  
+  // Gamification & Streak
+  xp             Int              @default(0)
+  level          Int              @default(1)
+  streakCount    Int              @default(0)
+  lastActiveAt   DateTime?
+  
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  courseProgress CourseProgress[]
+  lessonProgress LessonProgress[]
+  aiUsages       AiUsage[]
+  receipts       Receipt[]
+  notes          Note[]
+  quizResults    QuizResult[]
+  supportRoom    SupportRoom?
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  lessonId  String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model QuizResult {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  lessonId  String
+  category  String   // e.g. "Genetics", "Botany"
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model CourseProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  courseId    String
+  progress    Float    @default(0.0)
+  isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([userId])
+}
+
+model LessonProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  courseId    String
+  lessonId    String
+  isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId, lessonId])
+  @@index([userId])
+  @@index([courseId])
+}
+
+model AiUsage {
+  id              String   @id @default(cuid())
+  userId          String
+  dateString      String   // e.g. "2026-04-22"
+  textQueryCount  Int      @default(0)
+  imageQueryCount Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateString])
+  @@index([userId])
+}
+
+model PromoCode {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  durationMonths Int?     // How many months does it give? null means permanent
+  durationDays   Int?     // How many days does it give?
+  durationHours  Int?     // How many hours does it give?
+  premiumEndsAt  DateTime? // Exact date/time when premium ends
+  expiresAt      DateTime? // Date/time when the promo code itself expires
+  maxUsages     Int       @default(1)
+  currentUsages Int       @default(0)
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+}
+
+model Receipt {
+  id            String   @id @default(cuid())
+  userId        String
+  extractedText String?
+  amount        Float?
+  status        String   @default("APPROVED") // APPROVED, REJECTED
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SupportRoom {
+  id          String           @id @default(cuid())
+  userId      String           @unique
+  aiEnabled   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    SupportMessage[]
+
+  @@index([userId])
+}
+
+model SupportMessage {
+  id        String      @id @default(cuid())
+  roomId    String
+  sender    String      // "USER", "ADMIN", "AI"
+  content   String
+  createdAt DateTime    @default(now())
+  room      SupportRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+}
+
+model BattleRoom {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  status         String    @default("WAITING") // WAITING, IN_PROGRESS, FINISHED
+  topic          String    @default("ALL")
+  questions      String    @db.Text
+  
+  player1Name    String
+  player1Id      String?
+  player1Score   Int       @default(0)
+  player1Answers String    @default("[]") @db.Text
+  player1Status  String    @default("READY")
+
+  player2Name    String?
+  player2Id      String?
+  player2Score   Int       @default(0)
+  player2Answers String    @default("[]") @db.Text
+  player2Status  String    @default("WAITING")
+
+  isAiOpponent   Boolean   @default(false)
+  aiDifficulty   String?
+  winner         String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([code])
+  @@index([status])
+}
+
+
